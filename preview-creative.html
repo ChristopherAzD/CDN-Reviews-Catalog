@@ -12,7 +12,7 @@
 </head>
 <body>
   <main>
-    <p class="preview-note">Design preview with sample reviews. Try the source filters, Read more, and View more.</p>
+    <p class="preview-note">Design preview with sample reviews. Try Reviews website and publish a review with sample contact details.</p>
     <div id="creative-preview"></div>
   </main>
   <script>
@@ -36,9 +36,17 @@
           commentary: comments[index % comments.length],
           createdAt: new Date(Date.now() - index * 86400000 * 9).toISOString()
         };
-      })
+      }).concat([{ user: 'Alex P.', rate: 5, origin: 'Website', commentary: 'A review published from the website.', date: new Date().toISOString() }])
     };
-    window.fetch = function () {
+    window.fetch = function (url, options) {
+      if (options && options.method === 'POST') {
+        var body = JSON.parse(options.body);
+        if (sample.reviews.some(function (item) { return item.contact === (body.email || body.phone); })) {
+          return Promise.resolve({ ok: false, json: function () { return Promise.resolve({ error: 'This email or phone already left a review.' }); } });
+        }
+        sample.reviews.unshift({ user: body.userName, rate: body.rating, origin: 'Website', commentary: body.comment, date: new Date().toISOString(), contact: body.email || body.phone });
+        return Promise.resolve({ ok: true, json: function () { return Promise.resolve({}); } });
+      }
       return Promise.resolve({ ok: true, json: function () { return Promise.resolve(sample); } });
     };
   </script>

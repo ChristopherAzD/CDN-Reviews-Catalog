@@ -24,6 +24,7 @@
       '.wwc-title{margin:9px 0 5px;font-size:clamp(27px,4vw,42px);line-height:1.08;letter-spacing:-.045em}',
       '.wwc-subtitle{margin:0;color:var(--muted);font-size:14px}',
       '.wwc-score{display:flex;align-items:center;gap:12px;padding:12px 16px;border:1px solid #ffffff;background:#ffffffbd;border-radius:18px;box-shadow:0 10px 30px #2830570d}',
+      '.wwc-score[hidden]{display:none}',
       '.wwc-score-number{font-size:29px;font-weight:850;letter-spacing:-.05em;line-height:1}',
       '.wwc-score-meta{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}',
       '.wwc-stars{color:#ffaf38;letter-spacing:2px;white-space:nowrap}',
@@ -32,7 +33,20 @@
       '.wwc-filter{flex:none;border:1px solid var(--line);border-radius:999px;background:#fff;color:#596779;padding:9px 14px;font:600 13px inherit;cursor:pointer;transition:transform .2s,background .2s,color .2s}',
       '.wwc-filter:hover,.wwc-more:hover,.wwc-write:hover{transform:translateY(-2px)}',
       '.wwc-filter[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}',
-      '.wwc-write{display:inline-flex;align-items:center;gap:7px;color:var(--accent);font-size:13px;font-weight:750;text-decoration:none;transition:transform .2s}',
+      '.wwc-write{display:inline-flex;align-items:center;gap:7px;border:0;background:none;padding:0;color:var(--accent);font:750 13px system-ui,sans-serif;text-decoration:none;cursor:pointer;transition:transform .2s}',
+      '.wwc-form{display:grid;gap:14px;margin:0 0 22px;padding:22px;border:1px solid #ddd8ff;border-radius:20px;background:#fff}',
+      '.wwc-form[hidden]{display:none}',
+      '.wwc-form-title{margin:0;font-size:20px;letter-spacing:-.03em}',
+      '.wwc-form-note{margin:0;color:var(--muted);font-size:13px;line-height:1.5}',
+      '.wwc-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}',
+      '.wwc-field{display:grid;gap:6px;color:var(--ink);font-size:13px;font-weight:700}',
+      '.wwc-input{width:100%;min-height:43px;padding:10px 12px;border:1px solid #d7dbe5;border-radius:10px;background:#fff;color:var(--ink);font:400 14px system-ui,sans-serif}',
+      '.wwc-input:focus{outline:2px solid #a69bff;outline-offset:1px}',
+      '.wwc-textarea{min-height:105px;resize:vertical}',
+      '.wwc-submit{justify-self:start;border:0;border-radius:11px;background:var(--accent);color:#fff;padding:12px 19px;font:700 13px system-ui,sans-serif;cursor:pointer}',
+      '.wwc-submit:disabled{opacity:.6;cursor:wait}',
+      '.wwc-form-status{margin:0;font-size:13px}',
+      '.wwc-form-status.is-error{color:#b42318}',
       '.wwc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:14px;align-items:start}',
       '.wwc-card{position:relative;min-width:0;padding:18px;border:1px solid #eeedf5;border-radius:20px;background:#fff;box-shadow:0 5px 18px #1d255009;animation:wwc-enter .5s both;animation-delay:var(--delay,0ms);transition:transform .25s,box-shadow .25s,border-color .25s}',
       '.wwc-card:hover{transform:translateY(-5px);box-shadow:0 16px 35px #302a711c;border-color:#dcd4ff}',
@@ -96,6 +110,83 @@
     return target;
   }
 
+  function formField(labelText, name, type, required, maxLength) {
+    var label = el('label', 'wwc-field');
+    label.appendChild(el('span', '', labelText));
+    var input = el(type === 'textarea' ? 'textarea' : 'input', 'wwc-input' + (type === 'textarea' ? ' wwc-textarea' : ''));
+    if (type !== 'textarea') input.type = type;
+    input.name = name;
+    input.required = required;
+    input.maxLength = maxLength;
+    label.appendChild(input);
+    return { label: label, input: input };
+  }
+
+  function reviewForm(context) {
+    var form = el('form', 'wwc-form');
+    form.hidden = true;
+    form.appendChild(el('h3', 'wwc-form-title', 'Share your experience'));
+    form.appendChild(el('p', 'wwc-form-note', 'Your review will be published as soon as you send it.'));
+    var name = formField('Your name', 'userName', 'text', true, 100);
+    var email = formField('Email', 'email', 'email', false, 254);
+    var phone = formField('Phone', 'phone', 'tel', false, 30);
+    var rating = formField('Rating', 'rating', 'text', true, 1);
+    var select = el('select', 'wwc-input');
+    select.name = 'rating';
+    for (var n = 5; n >= 1; n--) {
+      var option = el('option', '', n + (n === 1 ? ' star' : ' stars'));
+      option.value = String(n);
+      select.appendChild(option);
+    }
+    rating.label.replaceChild(select, rating.input);
+    var comment = formField('Your review (optional)', 'comment', 'textarea', false, 5000);
+    form.appendChild(name.label);
+    var contactGrid = el('div', 'wwc-form-grid');
+    contactGrid.appendChild(email.label);
+    contactGrid.appendChild(phone.label);
+    form.appendChild(contactGrid);
+    form.appendChild(rating.label);
+    form.appendChild(comment.label);
+    form.appendChild(el('p', 'wwc-form-note', 'Enter an email or phone number. You can leave one review per widget with these details. Your contact will not be shown publicly.'));
+    var submit = el('button', 'wwc-submit', 'Publish review');
+    submit.type = 'submit';
+    var status = el('p', 'wwc-form-status');
+    status.setAttribute('role', 'status');
+    form.appendChild(submit);
+    form.appendChild(status);
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      status.textContent = '';
+      status.className = 'wwc-form-status';
+      if (!email.input.value.trim() && !phone.input.value.trim()) {
+        status.textContent = 'Enter an email or phone number.';
+        status.classList.add('is-error');
+        return;
+      }
+      submit.disabled = true;
+      submit.textContent = 'Publishing…';
+      fetch(context.apiBase + '/api/reviews/' + encodeURIComponent(context.widgetId) + '/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userName: name.input.value, email: email.input.value, phone: phone.input.value, rating: Number(select.value), comment: comment.input.value })
+      }).then(function (response) {
+        return response.json().then(function (data) {
+          if (!response.ok) throw new Error(data.error || 'Could not publish your review.');
+        });
+      }).then(function () {
+        status.textContent = 'Your review was published.';
+        window.dispatchEvent(new CustomEvent('ww:review-submitted', { detail: { widgetId: context.widgetId } }));
+      }).catch(function (error) {
+        status.textContent = error.message || 'Could not publish your review.';
+        status.classList.add('is-error');
+      }).finally(function () {
+        submit.disabled = false;
+        submit.textContent = 'Publish review';
+      });
+    });
+    return form;
+  }
+
   function card(review, index) {
     var node = el('article', 'wwc-card');
     node.style.setProperty('--delay', Math.min(index % 12, 11) * 45 + 'ms');
@@ -135,8 +226,10 @@
     return node;
   }
 
-  function render(target, payload, pageSize) {
+  function render(target, payload, pageSize, context) {
     var reviews = Array.isArray(payload.reviews) ? payload.reviews : [];
+    var otherReviews = reviews.filter(function (review) { return source(review) !== 'Website'; });
+    var active = context.active || null;
     var root = el('section', 'wwc-widget');
     var head = el('header', 'wwc-head');
     var heading = el('div');
@@ -144,30 +237,33 @@
     heading.appendChild(el('h2', 'wwc-title', payload.businessName || 'What people are saying'));
     heading.appendChild(el('p', 'wwc-subtitle', 'Stories from our community'));
     head.appendChild(heading);
-    if (reviews.length) {
-      var average = reviews.reduce(function (sum, item) { return sum + (Number(item.rate) || 0); }, 0) / reviews.length;
-      var score = el('div', 'wwc-score');
-      score.appendChild(el('strong', 'wwc-score-number', average.toFixed(1)));
-      var scoreMeta = el('div', 'wwc-score-meta');
-      scoreMeta.appendChild(el('span', 'wwc-stars', stars(average)));
-      scoreMeta.appendChild(el('span', '', reviews.length + ' reviews'));
-      score.appendChild(scoreMeta);
-      head.appendChild(score);
-    }
+    var score = el('div', 'wwc-score');
+    var scoreNumber = el('strong', 'wwc-score-number');
+    var scoreMeta = el('div', 'wwc-score-meta');
+    var scoreStars = el('span', 'wwc-stars');
+    var scoreCount = el('span');
+    scoreMeta.appendChild(scoreStars);
+    scoreMeta.appendChild(scoreCount);
+    score.appendChild(scoreNumber);
+    score.appendChild(scoreMeta);
+    head.appendChild(score);
     root.appendChild(head);
     var toolbar = el('div', 'wwc-toolbar');
     var filters = el('div', 'wwc-filters');
     filters.setAttribute('aria-label', 'Filter reviews by source');
     toolbar.appendChild(filters);
-    var reviewUrl = payload.writeReviewUrl || payload.reviewUrl || payload.leaveReviewUrl || payload.externalReviewUrl;
-    if (reviewUrl) {
-      var link = el('a', 'wwc-write', 'Write a review ↗');
-      link.href = reviewUrl;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      toolbar.appendChild(link);
-    }
+    var write = el('button', 'wwc-write', 'Write a review');
+    write.type = 'button';
+    toolbar.appendChild(write);
     root.appendChild(toolbar);
+    var form = reviewForm(context);
+    root.appendChild(form);
+    write.addEventListener('click', function () {
+      form.hidden = !form.hidden;
+      write.setAttribute('aria-expanded', String(!form.hidden));
+      if (!form.hidden) form.querySelector('input').focus();
+    });
+    write.setAttribute('aria-expanded', 'false');
     var grid = el('div', 'wwc-grid');
     root.appendChild(grid);
     var bottom = el('div', 'wwc-bottom');
@@ -177,13 +273,19 @@
     root.appendChild(bottom);
     target.replaceChildren(root);
 
-    var active = null;
     var shown = pageSize;
     var sources = [];
-    reviews.forEach(function (review) { if (sources.indexOf(source(review)) < 0) sources.push(source(review)); });
+    reviews.forEach(function (review) { if (source(review) !== 'Website' && sources.indexOf(source(review)) < 0) sources.push(source(review)); });
 
     function draw() {
-      var filtered = active === null ? reviews : reviews.filter(function (review) { return source(review) === active; });
+      var filtered = active === null ? otherReviews : reviews.filter(function (review) { return source(review) === active; });
+      score.hidden = !filtered.length;
+      if (filtered.length) {
+        var average = filtered.reduce(function (sum, item) { return sum + (Number(item.rate) || 0); }, 0) / filtered.length;
+        scoreNumber.textContent = average.toFixed(1);
+        scoreStars.textContent = stars(average);
+        scoreCount.textContent = filtered.length + ' reviews';
+      }
       grid.replaceChildren();
       if (!filtered.length) grid.appendChild(el('div', 'wwc-empty', 'No reviews available yet.'));
       filtered.slice(0, shown).forEach(function (review, index) { grid.appendChild(card(review, index)); });
@@ -197,16 +299,18 @@
       button.setAttribute('aria-pressed', String(active === value));
       button.addEventListener('click', function () {
         active = value;
+        context.active = value;
         shown = pageSize;
         Array.prototype.forEach.call(filters.children, function (item) { item.setAttribute('aria-pressed', String(item === button)); });
         draw();
       });
       filters.appendChild(button);
     }
-    addFilter('All reviews · ' + reviews.length, null);
+    addFilter('Other reviews · ' + otherReviews.length, null);
     sources.forEach(function (item) {
       addFilter(item + ' · ' + reviews.filter(function (review) { return source(review) === item; }).length, item);
     });
+    addFilter('Reviews website · ' + reviews.filter(function (review) { return source(review) === 'Website'; }).length, 'Website');
     more.addEventListener('click', function () { shown += pageSize; draw(); });
     draw();
   }
@@ -221,10 +325,17 @@
     if (!Number.isFinite(size) || size < 1) size = 8;
     if (size === 6) size = 8;
     var apiBase = script.dataset.apiBase || window.location.origin;
-    fetch(apiBase.replace(/\/$/, '') + '/api/reviews/' + encodeURIComponent(widgetId))
-      .then(function (response) { if (!response.ok) throw new Error('Reviews unavailable'); return response.json(); })
-      .then(function (payload) { render(target, payload, size); })
-      .catch(function () { target.replaceChildren(el('div', 'wwc-status is-error', 'The reviews widget could not be loaded right now.')); });
+    var context = { widgetId: widgetId, apiBase: apiBase.replace(/\/$/, ''), active: null };
+    function loadReviews() {
+      fetch(context.apiBase + '/api/reviews/' + encodeURIComponent(widgetId) + '?source=all', { cache: 'no-store' })
+        .then(function (response) { if (!response.ok) throw new Error('Reviews unavailable'); return response.json(); })
+        .then(function (payload) { render(target, payload, size, context); })
+        .catch(function () { target.replaceChildren(el('div', 'wwc-status is-error', 'The reviews widget could not be loaded right now.')); });
+    }
+    window.addEventListener('ww:review-submitted', function (event) {
+      if (event.detail && event.detail.widgetId === widgetId) { context.active = 'Website'; loadReviews(); }
+    });
+    loadReviews();
   }
 
   function init() {
